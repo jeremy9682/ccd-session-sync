@@ -123,7 +123,13 @@ def guard(allow_empty=False):
     if (WT/'.gitattributes').exists() or (GD/'info/attributes').exists():
         fail('custom Git attributes require manual review')
     for root in ('claude-code-sessions', 'local-agent-mode-sessions'):
-        if any((WT/root).rglob('.gitattributes')):
+        base = WT/root
+        # Git attributes below an account/org directory cannot affect the
+        # index files staged directly in that directory (for example, rpm
+        # plugin payloads copied by Claude Desktop).
+        if ((base/'.gitattributes').exists()
+                or any(base.glob('*/.gitattributes'))
+                or any(base.glob('*/*/.gitattributes'))):
             fail('custom Git attributes require manual review')
     for name in ('REVERT_HEAD', 'MERGE_HEAD', 'CHERRY_PICK_HEAD', 'rebase-apply',
                  'rebase-merge', 'sequencer', 'BISECT_LOG', 'index.lock',
@@ -181,6 +187,7 @@ def guard(allow_empty=False):
                 continue  # Finder metadata is never staged.
             rel = p.relative_to(WT)
             if not (allowed_index(str(rel)) or str(rel) == 'claude-code-sessions/.tombstones'
+                    or (len(rel.parts) == 4 and rel.parts[3] == 'account-plugins-sent.json')
                     or (len(rel.parts) == 4 and p.name.startswith('deleted_') and component(p.name[8:]))):
                 fail(f'unsupported file in staged session tree: {p}')
     # Never stage arbitrary files or payloads from a compromised tracked history.
